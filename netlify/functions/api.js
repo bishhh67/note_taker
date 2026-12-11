@@ -44,14 +44,20 @@ exports.handler = async (event) => {
   }
 
   try {
+    const keyHeaders = {
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      'Content-Type': 'application/json',
+      Prefer: method === 'DELETE' ? 'return=minimal' : 'return=representation',
+    };
+    // New sb_secret keys are API keys, not JWTs. Only legacy service_role keys
+    // belong in Authorization as Bearer tokens.
+    if (SUPABASE_SERVICE_ROLE_KEY.startsWith('eyJ')) {
+      keyHeaders.Authorization = `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`;
+    }
+
     const response = await fetch(`${SUPABASE_URL}/rest/v1/notes?${query}`, {
       method: requestMethod,
-      headers: {
-        apikey: SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-        'Content-Type': 'application/json',
-        Prefer: method === 'DELETE' ? 'return=minimal' : 'return=representation',
-      },
+      headers: keyHeaders,
       ...(requestBody ? { body: JSON.stringify(requestBody) } : {}),
     });
 
@@ -62,7 +68,7 @@ exports.handler = async (event) => {
     }
 
     const data = method === 'DELETE' ? { ok: true } : await response.json();
-    const result = Array.isArray(data) && id && method !== 'GET' ? data[0] : data;
+    const result = Array.isArray(data) && method !== 'GET' ? (data[0] || null) : data;
     return { statusCode: method === 'POST' ? 201 : 200, headers, body: JSON.stringify(result) };
   } catch (error) {
     console.error('API request failed:', error);

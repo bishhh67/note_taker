@@ -2,12 +2,16 @@ import { useEffect, useState } from 'react';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://notetakerbackend.netlify.app').replace(/\/$/, '');
 
-const api = (url, method = 'GET', body) =>
-  fetch(`${API_BASE_URL}${url}`, {
+const api = async (url, method = 'GET', body) => {
+  const response = await fetch(`${API_BASE_URL}${url}`, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    ...(body ? { headers: { 'Content-Type': 'application/json' } } : {}),
     body: body ? JSON.stringify(body) : undefined,
-  }).then((r) => r.json());
+  });
+  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error || data?.message || `Request failed (${response.status})`);
+  return data;
+};
 
 export default function App() {
   const [notes, setNotes] = useState([]);
@@ -17,26 +21,40 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
 
-  const load = () => api('/api/notes').then(setNotes);
+  const load = async () => {
+    try {
+      setNotes(await api('/api/notes'));
+    } catch (error) {
+      setStatus(`Could not load notes: ${error.message}`);
+    }
+  };
   useEffect(() => { load(); }, []);
 
   const select = (n) => { setActiveId(n.id); setTitle(n.title); setContent(n.content); setStatus(''); };
   const newNote = () => { setActiveId(null); setTitle(''); setContent(''); setStatus(''); };
 
   const save = async () => {
-    const n = activeId
-      ? await api(`/api/notes/${activeId}`, 'PUT', { title, content })
-      : await api('/api/notes', 'POST', { title, content });
-    setActiveId(n.id);
-    setStatus('Saved ✓');
-    load();
+    try {
+      const n = activeId
+        ? await api(`/api/notes/${activeId}`, 'PUT', { title, content })
+        : await api('/api/notes', 'POST', { title, content });
+      setActiveId(n.id);
+      setStatus('Saved ✓');
+      load();
+    } catch (error) {
+      setStatus(`Save failed: ${error.message}`);
+    }
   };
 
   const remove = async () => {
     if (!activeId || !confirm('Delete this note?')) return;
-    await api(`/api/notes/${activeId}`, 'DELETE');
-    newNote();
-    load();
+    try {
+      await api(`/api/notes/${activeId}`, 'DELETE');
+      newNote();
+      load();
+    } catch (error) {
+      setStatus(`Delete failed: ${error.message}`);
+    }
   };
 
   const filtered = notes.filter((n) =>
