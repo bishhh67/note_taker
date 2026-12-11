@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const API_BASE_URL = 'https://notetakerbackend.netlify.app';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://notetakerbackend.netlify.app').replace(/\/$/, '');
 
 const api = (url, method = 'GET', body) =>
   fetch(`${API_BASE_URL}${url}`, {
