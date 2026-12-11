@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 
+const API_BASE_URL = 'https://notetakerbackend.netlify.app';
+
 const api = (url, method = 'GET', body) =>
-  fetch(url, {
+  fetch(`${API_BASE_URL}${url}`, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
